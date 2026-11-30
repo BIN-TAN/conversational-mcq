@@ -262,6 +262,24 @@ async function main() {
     assert.ok(!source("src/components/teacher-data/research-data-exports-client.tsx").includes('placeholder="sess_..."'));
   });
 
+  await check("folders drag as a whole in the assessment library (release 41)", () => {
+    const list = source("src/components/teacher-content/assessment-list-client.tsx");
+    // Each folder except Unfiled has a grip on its header while organizing.
+    assert.ok(list.includes("aria-label={`Drag folder ${group.folder}`}"));
+    assert.ok(list.includes("sortable={isReorderMode && group.folder !== UNFILED_FOLDER && renamingFolder !== group.folder}"));
+    assert.ok(list.includes("<SortableContext items={folderOrder.map(folderSortId)} strategy={verticalListSortingStrategy}>"));
+    // Folders drop only among folders; mini tests keep their own targets.
+    assert.ok(list.includes("String(container.id).startsWith(FOLDER_SORT_PREFIX) === draggingFolder"));
+    assert.ok(list.includes("moveFolderTo(folderFromSortId(activeId), folderFromSortId(overId));"));
+    assert.ok(list.includes("const nextOrder = arrayMove(folderOrder, from, to);"));
+    // While a folder is dragged every folder shows only its header, and a label follows the pointer.
+    assert.ok(list.includes("const collapsed = Boolean(draggingFolder) || Boolean(collapsedFolders[group.folder]);"));
+    assert.ok(list.includes("<DragOverlay>"));
+    assert.ok(list.includes("onDragCancel={() => setDraggingFolder(null)}"));
+    // The arrow buttons stay as the keyboard-free alternative.
+    assert.ok(list.includes("Move folder ${group.folder} up"));
+  });
+
   // 7. Restricted-fields export
   await check("restricted fields need a dialog before confirm_restricted_fields is sent", () => {
     const client = source("src/components/teacher-data/research-data-exports-client.tsx");

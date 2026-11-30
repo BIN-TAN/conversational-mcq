@@ -23,14 +23,19 @@ import {
 import {
   closestCenter,
   DndContext,
+  DragOverlay,
   KeyboardSensor,
+  MeasuringStrategy,
   PointerSensor,
   useDroppable,
   useSensor,
   useSensors,
-  type DragEndEvent
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragStartEvent
 } from "@dnd-kit/core";
 import {
+  arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
@@ -80,6 +85,29 @@ function folderDropId(folder: string) {
 function folderFromDropId(id: string) {
   return decodeURIComponent(id.slice("folder:".length));
 }
+
+// A folder being dragged as a whole (its header grip) has its own id, so it never collides with
+// the drop target that receives single mini tests.
+const FOLDER_SORT_PREFIX = "folder-sort:";
+
+function folderSortId(folder: string) {
+  return `${FOLDER_SORT_PREFIX}${encodeURIComponent(folder)}`;
+}
+
+function folderFromSortId(id: string) {
+  return decodeURIComponent(id.slice(FOLDER_SORT_PREFIX.length));
+}
+
+// Folders are only dropped among folders, and mini tests only among mini tests and folder targets.
+const organizationCollisionDetection: CollisionDetection = (args) => {
+  const draggingFolder = String(args.active.id).startsWith(FOLDER_SORT_PREFIX);
+  return closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter(
+      (container) => String(container.id).startsWith(FOLDER_SORT_PREFIX) === draggingFolder
+    )
+  });
+};
 
 function compareOrganizationFolders(left: AssessmentGroup, right: AssessmentGroup) {
   if (left.folder === UNFILED_FOLDER && right.folder !== UNFILED_FOLDER) {
@@ -206,25 +234,44 @@ function activeOrganizationAssessments(assessments: AssessmentSummary[]) {
   return assessments.filter((assessment) => assessment.status !== "archived");
 }
 
+type FolderDragHandle = {
+  attributes: ReturnType<typeof useSortable>["attributes"];
+  listeners: ReturnType<typeof useSortable>["listeners"];
+};
+
 function DroppableFolderSection({
   folder,
+  sortable,
   children
 }: {
   folder: string;
-  children: ReactNode;
+  /** True while organizing, for every folder except Unfiled, which stays last. */
+  sortable: boolean;
+  children: (handle: FolderDragHandle | null) => ReactNode;
 }) {
-  const { isOver, setNodeRef } = useDroppable({ id: folderDropId(folder) });
+  const { isOver, setNodeRef: setDropRef } = useDroppable({ id: folderDropId(folder) });
+  const { attributes, listeners, setNodeRef: setSortRef, transform, transition, isDragging } = useSortable({
+    id: folderSortId(folder),
+    disabled: !sortable
+  });
+  const style: CSSProperties = {
+    transform: CSS.Translate.toString(transform),
+    transition,
+    opacity: isDragging ? 0.4 : undefined
+  };
 
   return (
-    <section
-      aria-label={`${folder} drop target`}
-      className={`overflow-hidden rounded-lg border bg-white shadow-soft ${
-        isOver ? "border-accent ring-2 ring-accent-soft" : "border-line"
-      }`}
-      ref={setNodeRef}
-    >
-      {children}
-    </section>
+    <div ref={setSortRef} style={style} data-testid={`folder-section-${folder}`}>
+      <section
+        aria-label={`${folder} drop target`}
+        className={`overflow-hidden rounded-lg border bg-white shadow-soft ${
+          isOver ? "border-accent ring-2 ring-accent-soft" : "border-line"
+        }`}
+        ref={setDropRef}
+      >
+        {children(sortable ? { attributes, listeners } : null)}
+      </section>
+    </div>
   );
 }
 
@@ -435,8 +482,12 @@ export function AssessmentListClient() {
   const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const [folderError, setFolderError] = useState<string | null>(null);
+  // The folder being dragged by its header grip. While it is set every folder shows only its
+  // header, so the list is short and a folder can be moved past several others in one drag.
+  const [draggingFolder, setDraggingFolder] = useState<string | null>(null);
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    // A short distance keeps a plain click on a grip from starting a drag.
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates
     })
@@ -751,8 +802,23 @@ export function AssessmentListClient() {
     );
   }
 
+  function handleDragStart(event: DragStartEvent) {
+    const activeId = String(event.active.id);
+    setDraggingFolder(activeId.startsWith(FOLDER_SORT_PREFIX) ? folderFromSortId(activeId) : null);
+  }
+
+  function moveFolderTo(folder: string, targetFolder: string) {
+    const from = folderOrder.indexOf(folder);
+    const to = folderOrder.indexOf(targetFolder);
+    if (from < 0 || to < 0 || from === to) return;
+    const nextOrder = arrayMove(folderOrder, from, to);
+    setFolderOrder(nextOrder);
+    updateDraftGroups(groupAssessmentsByFolder(draftAssessments), nextOrder);
+  }
+
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
+    setDraggingFolder(null);
 
     if (!over || active.id === over.id) {
       return;
@@ -760,6 +826,13 @@ export function AssessmentListClient() {
 
     const activeId = String(active.id);
     const overId = String(over.id);
+
+    if (activeId.startsWith(FOLDER_SORT_PREFIX)) {
+      if (overId.startsWith(FOLDER_SORT_PREFIX)) {
+        moveFolderTo(folderFromSortId(activeId), folderFromSortId(overId));
+      }
+      return;
+    }
 
     if (overId.startsWith("folder:")) {
       const destinationFolder = folderFromDropId(overId);
@@ -994,7 +1067,8 @@ export function AssessmentListClient() {
               </Button>
             </div>
             <p className="mb-4 text-xs text-muted">
-              Rename, move or delete a folder with the buttons on its header. Deleting a folder moves its mini tests to
+              Drag a folder by the grip on its header to move it with all its mini tests, or use its arrow buttons.
+              Rename or delete a folder with the buttons on its header. Deleting a folder moves its mini tests to
               Unfiled; no mini test is deleted. A new folder is kept once it holds a mini test. Nothing changes until
               you choose Save organization.
             </p>
@@ -1124,18 +1198,45 @@ export function AssessmentListClient() {
       ) : null}
 
       {!isLoading && filteredAssessments.length > 0 ? (
-        <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd} sensors={sensors}>
-          <div className="space-y-6">
+        <DndContext
+          collisionDetection={organizationCollisionDetection}
+          measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+          onDragCancel={() => setDraggingFolder(null)}
+          onDragEnd={handleDragEnd}
+          onDragStart={handleDragStart}
+          sensors={sensors}
+        >
+          <SortableContext items={folderOrder.map(folderSortId)} strategy={verticalListSortingStrategy}>
+          <div className={draggingFolder ? "space-y-2" : "space-y-6"}>
             {groupedAssessments.map((group) => {
-              const collapsed = Boolean(collapsedFolders[group.folder]);
+              const collapsed = Boolean(draggingFolder) || Boolean(collapsedFolders[group.folder]);
 
               return (
-                <DroppableFolderSection folder={group.folder} key={group.folder}>
+                <DroppableFolderSection
+                  folder={group.folder}
+                  key={group.folder}
+                  sortable={isReorderMode && group.folder !== UNFILED_FOLDER && renamingFolder !== group.folder}
+                >
+                  {(folderHandle) => (
+                  <>
                   {isReorderMode && group.folder !== UNFILED_FOLDER ? (
                     <div
                       className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-[#fbfcf8] px-4 py-3"
                       data-testid={`folder-controls-${group.folder}`}
                     >
+                      {folderHandle ? (
+                        <button
+                          {...folderHandle.attributes}
+                          {...folderHandle.listeners}
+                          aria-label={`Drag folder ${group.folder}`}
+                          className="inline-flex h-9 w-9 shrink-0 cursor-grab items-center justify-center rounded-md border border-line bg-white text-muted transition hover:border-accent hover:text-ink focus:outline-none focus:ring-2 focus:ring-accent active:cursor-grabbing"
+                          data-testid={`drag-folder-${group.folder}`}
+                          title="Drag to move the whole folder"
+                          type="button"
+                        >
+                          <GripVertical className="h-5 w-5" aria-hidden="true" />
+                        </button>
+                      ) : null}
                       {renamingFolder === group.folder ? (
                         <span className="flex flex-wrap items-center gap-2">
                           <input
@@ -1161,7 +1262,7 @@ export function AssessmentListClient() {
                           </Button>
                         </span>
                       ) : (
-                        <span className="font-semibold text-ink">{group.folder}</span>
+                        <span className="mr-auto font-semibold text-ink">{group.folder}</span>
                       )}
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="text-xs text-muted">
@@ -1306,10 +1407,25 @@ export function AssessmentListClient() {
                       </table>
                     </div>
                   )}
+                  </>
+                  )}
                 </DroppableFolderSection>
               );
             })}
           </div>
+          </SortableContext>
+          <DragOverlay>
+            {draggingFolder ? (
+              <div className="flex items-center gap-2 rounded-lg border border-accent bg-white px-4 py-3 shadow-lg ring-2 ring-accent-soft">
+                <GripVertical className="h-5 w-5 text-muted" aria-hidden="true" />
+                <span className="font-semibold text-ink">{draggingFolder}</span>
+                <span className="text-xs text-muted">
+                  {groupedAssessments.find((group) => group.folder === draggingFolder)?.assessments.length ?? 0} mini
+                  test{(groupedAssessments.find((group) => group.folder === draggingFolder)?.assessments.length ?? 0) === 1 ? "" : "s"}
+                </span>
+              </div>
+            ) : null}
+          </DragOverlay>
         </DndContext>
       ) : null}
 
