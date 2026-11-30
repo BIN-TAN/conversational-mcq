@@ -5,9 +5,9 @@
       "advisory": "GHSA-g3hv-75wg-m249",
       "package": "minimatch",
       "severity": "moderate",
-      "reviewed_on": "2026-10-30",
-      "review_by": "2026-12-01",
-      "reason": "Denial of service when an attacker supplies a glob pattern (published 27 Oct 2026, reviewed in the GitHub database 30 Oct 2026; patched only in minimatch 11.0.1). The affected copies (3.1.5 and 10.2.5) are used only by ESLint and its plugins during linting, with the project's own patterns; they are not installed in the runtime image and no student or instructor input reaches them. ESLint 9 needs the minimatch 3 API, so an override to 11 would break linting."
+      "reviewed_on": "2026-11-30",
+      "review_by": "2027-01-01",
+      "reason": "Denial of service when an attacker supplies a glob pattern (published 27 Oct 2026, reviewed in the GitHub database 30 Oct 2026; patched only in minimatch 11.0.1). The affected copies (3.1.5 and 10.2.5) are used only by ESLint and its plugins during linting, with the project's own patterns; they are not installed in the runtime image and no student or instructor input reaches them. ESLint 9 needs the minimatch 3 API, so an override to 11 would break linting. Reviewed again on 30 Nov 2026: still the only development-only finding, still no fix that ESLint 9 can use; extended to 1 Jan 2027 with the owner's approval."
     }
   ]
 }

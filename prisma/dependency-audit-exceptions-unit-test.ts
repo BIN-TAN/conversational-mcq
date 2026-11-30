@@ -30,7 +30,7 @@ check("A listed advisory in development-only packages passes until its review da
   assert.equal(result.counts.moderate, 2);
 });
 check("After review_by the build fails again", () => {
-  assert.throws(() => validateFullAuditWithExceptions({ status: 1, stdout: listed }, devLock, exceptions, "2026-12-02"), /dependency_audit_exception_expired/);
+  assert.throws(() => validateFullAuditWithExceptions({ status: 1, stdout: listed }, devLock, exceptions, "2027-01-02"), /dependency_audit_exception_expired/);
 });
 check("An unlisted advisory, a changed severity or a package that ships at runtime fails", () => {
   const other = report({ minimatch: { severity: "moderate", via: [{ ...advisory, url: "https://github.com/advisories/GHSA-aaaa-bbbb-cccc" }] } });
