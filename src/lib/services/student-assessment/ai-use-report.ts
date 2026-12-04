@@ -10,7 +10,7 @@ import { StudentAssessmentServiceError } from "./errors";
  */
 export const AI_USE_QUESTION_VERSION = "ai-use-question-v1" as const;
 export const AI_USE_QUESTION_TEXT = "Did you use another AI tool while answering the questions?" as const;
-export const AI_USE_QUESTION_NOTE = "Your answer is not used for your feedback, and your instructor will not see it." as const;
+export const AI_USE_QUESTION_NOTE = "Your answer is not used for your feedback, and your instructor will not see it. It is for research purposes only." as const;
 
 /**
  * The question is asked once per attempt, after the answers of the attempt's last topic are

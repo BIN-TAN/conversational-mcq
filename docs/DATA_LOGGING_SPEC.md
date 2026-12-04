@@ -6,7 +6,9 @@ After a student submits the answers of a mini-test (the attempt's last topic), o
 "Did you use another AI tool while answering the questions?" with the buttons Yes and No (ai-use-question-v1). It covers answering the questions, not the
 conversation that follows.
 The note under the question reads "Your answer is not used for your feedback, and your instructor
-will not see it."
+will not see it. It is for research purposes only." (The last sentence was added on 2026-12-04,
+release 42; the question and the buttons did not change, so the version stays ai-use-question-v1.
+Answers given before that date saw the note without it.)
 
 - **Stored:** `AssessmentSession.other_ai_tool_use` (true, false or null) and
   `other_ai_tool_use_reported_at`, once per attempt. The first answer stands; a repeated request

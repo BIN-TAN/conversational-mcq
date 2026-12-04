@@ -41,6 +41,7 @@ check("the question is asked once, after the last topic is submitted, in an open
   assert.equal(AI_USE_QUESTION_TEXT, "Did you use another AI tool while answering the questions?");
   assert.equal(AI_USE_QUESTION_VERSION, "ai-use-question-v1");
   assert.match(AI_USE_QUESTION_NOTE, /your instructor will not see it/);
+  assert.match(AI_USE_QUESTION_NOTE, /It is for research purposes only\.$/, "The note says the answer is for research only (release 42)");
 });
 
 check("the answer is stored with the attempt by a new migration that changes nothing existing", () => {
