@@ -59,6 +59,7 @@ export const StudentAssessmentSummarySchema = z.object({
 export type StudentAssessmentSummary = z.infer<typeof StudentAssessmentSummarySchema>;
 
 export const AvailableAssessmentSchema = StudentAssessmentSummarySchema.extend({
+  folder: z.string().nullable().optional(),
   availability_status: z.string(),
   availability_state: z.string(),
   release_at_course_time: z.string().nullable(),

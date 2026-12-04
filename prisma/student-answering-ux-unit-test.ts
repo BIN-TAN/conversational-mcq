@@ -345,6 +345,19 @@ async function main() {
     auth.dispose();
   });
 
+  await check("the student mini-test list shows the instructor's library folders (release 42)", () => {
+    // Each mini test carries its folder (null for Unfiled or a name students may not see).
+    assert.ok(service.includes("folder: studentFolderName(assessment.folder_label),"));
+    assert.ok(service.includes("if (!folder || folder === UNFILED_ASSESSMENT_FOLDER) return null;"));
+    assert.ok(service.includes('return studentDisplayText(folder, "") || null;'));
+    // The list groups consecutive mini tests of a folder, in library order, with a collapsible heading.
+    assert.ok(list.includes("if (last && last.folder === folder) last.assessments.push(assessment);"));
+    assert.ok(list.includes("const showFolderHeadings = folderGroups.some((group) => group.folder !== null);"));
+    assert.ok(list.includes('{group.folder ?? "Other mini tests"}'));
+    assert.ok(list.includes("aria-expanded={!collapsedFolders[group.folder ?? \"\"]}"));
+    assert.ok(list.includes("{group.assessments.map((assessment) => renderAssessmentCard(assessment))}"));
+  });
+
   console.log(`\n${passed} answering-path checks passed; no database or provider calls.`);
 }
 

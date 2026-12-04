@@ -26,7 +26,8 @@ import {
 import { toPrismaJson } from "@/lib/services/json";
 import { generatePublicId } from "@/lib/services/ids";
 import { logConversationTurn } from "@/lib/services/conversation-turns";
-import { orderLikeAssessmentLibrary } from "@/lib/assessment-library-order";
+import { orderLikeAssessmentLibrary, UNFILED_ASSESSMENT_FOLDER } from "@/lib/assessment-library-order";
+import { studentDisplayText } from "@/lib/student-visible-safety";
 import { getFollowupContextConfig } from "@/lib/agents/followup/context";
 import { logProcessEvent } from "@/lib/services/process-events";
 import { attemptBuildIdentity, DATA_COLLECTION_RULES_VERSION, updateAssessmentSessionPhase } from "@/lib/services/session-state";
@@ -2002,6 +2003,12 @@ async function inGroups<T>(values: T[], size: number, work: (value: T) => Promis
   }
 }
 
+function studentFolderName(folderLabel: string | null) {
+  const folder = folderLabel?.trim() ?? "";
+  if (!folder || folder === UNFILED_ASSESSMENT_FOLDER) return null;
+  return studentDisplayText(folder, "") || null;
+}
+
 export async function listAvailableAssessments(input: { student_user_db_id: string }) {
   const student = await assertActiveStudentAccount(input.student_user_db_id);
   // Students see their mini tests in the instructor's assessment-library order (categories,
@@ -2138,6 +2145,9 @@ export async function listAvailableAssessments(input: { student_user_db_id: stri
 
     availability.push({
       ...serializeStudentAssessment(assessment),
+      // The instructor's library folder, so the student list shows the same folders (release 42).
+      // Null for Unfiled, or for a name that cannot be shown to students.
+      folder: studentFolderName(assessment.folder_label),
       availability_state: availabilityState,
       release_at_course_time: computed.release_at_course_time,
       close_at_course_time: computed.close_at_course_time,

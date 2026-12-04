@@ -6,7 +6,10 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ChevronDown,
+  ChevronRight,
   Eye,
+  Folder,
   History,
   Loader2,
   LogOut,
@@ -133,6 +136,7 @@ export function AvailableAssessmentsClient({ userId }: { userId: string }) {
   const [isLoading, setIsLoading] = useState(true);
   const [pendingAssessment, setPendingAssessment] = useState<string | null>(null);
   const [expandedAttemptHistory, setExpandedAttemptHistory] = useState<string | null>(null);
+  const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
   const [isPending, startTransition] = useTransition();
 
   // A quiet reload (page shown again) keeps the list and any message on screen while it reads.
@@ -260,82 +264,19 @@ export function AvailableAssessmentsClient({ userId }: { userId: string }) {
     router.push("/student/login");
   }
 
-  return (
-    <main className="min-h-screen bg-surface">
-      <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-5 md:px-6">
-        <header className="flex flex-col gap-4 border-b border-line pb-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-accent">
-              Student assessment
-            </p>
-            <h1 className="mt-1 text-3xl font-semibold text-ink">Assessments</h1>
-            <p className="mt-2 text-sm text-muted">Signed in as {userId}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-              onClick={() => void loadAssessments()}
-              type="button"
-            >
-              <RefreshCcw className="h-4 w-4" aria-hidden="true" />
-              Refresh
-            </button>
-            <button
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-              onClick={() => void handleLogout()}
-              type="button"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Sign out
-            </button>
-          </div>
-        </header>
+  // Mini tests arrive in the assessment-library order, folder by folder; consecutive mini tests
+  // of the same folder form one group (release 42).
+  const folderGroups: { folder: string | null; assessments: AvailableAssessment[] }[] = [];
+  for (const assessment of assessments) {
+    const folder = assessment.folder ?? null;
+    const last = folderGroups[folderGroups.length - 1];
+    if (last && last.folder === folder) last.assessments.push(assessment);
+    else folderGroups.push({ folder, assessments: [assessment] });
+  }
+  // Headings only when the instructor has used folders.
+  const showFolderHeadings = folderGroups.some((group) => group.folder !== null);
 
-        <section className="py-6" aria-live="polite">
-          {isLoading ? (
-            <div className="flex items-center gap-2 rounded-lg border border-line bg-white p-4 text-sm text-muted">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Loading assessments
-            </div>
-          ) : null}
-
-          {error ? (
-            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-              <div className="flex gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="font-semibold">{error.message}</p>
-                  {startErrorRecoverySessionPublicId(error) ? (
-                    <button
-                      className="mt-3 inline-flex h-9 items-center justify-center rounded-md bg-red-900 px-3 text-xs font-semibold text-white transition hover:bg-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2"
-                      onClick={() => {
-                        const sessionPublicId = startErrorRecoverySessionPublicId(error);
-
-                        if (sessionPublicId) {
-                          router.push(`/student/assessment/${sessionPublicId}`);
-                        }
-                      }}
-                      type="button"
-                    >
-                      Resume current attempt
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {!isLoading && assessments.length === 0 ? (
-            <div className="rounded-lg border border-line bg-white p-6">
-              <h2 className="text-lg font-semibold text-ink">No assessments available</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                Your instructor has not opened any assessments yet. Please check back later.
-              </p>
-            </div>
-          ) : null}
-
-          <div className="grid min-w-0 gap-3">
-            {assessments.map((assessment) => {
+  function renderAssessmentCard(assessment: AvailableAssessment) {
               const isBusy =
                 pendingAssessment === assessment.assessment_public_id || isPending;
               const isCompleted = assessment.availability_status === "completed";
@@ -490,8 +431,123 @@ export function AvailableAssessmentsClient({ userId }: { userId: string }) {
                   ) : null}
                 </article>
               );
-            })}
+  }
+
+  return (
+    <main className="min-h-screen bg-surface">
+      <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-5 md:px-6">
+        <header className="flex flex-col gap-4 border-b border-line pb-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide text-accent">
+              Student assessment
+            </p>
+            <h1 className="mt-1 text-3xl font-semibold text-ink">Assessments</h1>
+            <p className="mt-2 text-sm text-muted">Signed in as {userId}</p>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+              onClick={() => void loadAssessments()}
+              type="button"
+            >
+              <RefreshCcw className="h-4 w-4" aria-hidden="true" />
+              Refresh
+            </button>
+            <button
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+              onClick={() => void handleLogout()}
+              type="button"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
+        </header>
+
+        <section className="py-6" aria-live="polite">
+          {isLoading ? (
+            <div className="flex items-center gap-2 rounded-lg border border-line bg-white p-4 text-sm text-muted">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Loading assessments
+            </div>
+          ) : null}
+
+          {error ? (
+            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+              <div className="flex gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">{error.message}</p>
+                  {startErrorRecoverySessionPublicId(error) ? (
+                    <button
+                      className="mt-3 inline-flex h-9 items-center justify-center rounded-md bg-red-900 px-3 text-xs font-semibold text-white transition hover:bg-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2"
+                      onClick={() => {
+                        const sessionPublicId = startErrorRecoverySessionPublicId(error);
+
+                        if (sessionPublicId) {
+                          router.push(`/student/assessment/${sessionPublicId}`);
+                        }
+                      }}
+                      type="button"
+                    >
+                      Resume current attempt
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {!isLoading && assessments.length === 0 ? (
+            <div className="rounded-lg border border-line bg-white p-6">
+              <h2 className="text-lg font-semibold text-ink">No assessments available</h2>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                Your instructor has not opened any assessments yet. Please check back later.
+              </p>
+            </div>
+          ) : null}
+
+          {folderGroups.map((group, groupIndex) => (
+            <section
+              aria-label={showFolderHeadings ? group.folder ?? "Other mini tests" : undefined}
+              className={showFolderHeadings && groupIndex > 0 ? "mt-6" : undefined}
+              data-testid={`student-folder-${group.folder ?? "unfiled"}`}
+              key={group.folder ?? "unfiled"}
+            >
+              {showFolderHeadings ? (
+                <button
+                  aria-expanded={!collapsedFolders[group.folder ?? ""]}
+                  className="mb-3 flex w-full items-center gap-2 rounded-md text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                  data-testid={`student-folder-toggle-${group.folder ?? "unfiled"}`}
+                  onClick={() =>
+                    setCollapsedFolders((current) => ({
+                      ...current,
+                      [group.folder ?? ""]: !current[group.folder ?? ""]
+                    }))
+                  }
+                  type="button"
+                >
+                  {collapsedFolders[group.folder ?? ""] ? (
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                  )}
+                  <Folder className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                  <h2 className="min-w-0 break-words text-base font-semibold text-ink">
+                    {group.folder ?? "Other mini tests"}
+                  </h2>
+                  <span className="shrink-0 text-xs text-muted">
+                    {group.assessments.length} mini test{group.assessments.length === 1 ? "" : "s"}
+                  </span>
+                </button>
+              ) : null}
+              {collapsedFolders[group.folder ?? ""] && showFolderHeadings ? null : (
+                <div className="grid min-w-0 gap-3">
+                  {group.assessments.map((assessment) => renderAssessmentCard(assessment))}
+                </div>
+              )}
+            </section>
+          ))}
         </section>
       </div>
     </main>
