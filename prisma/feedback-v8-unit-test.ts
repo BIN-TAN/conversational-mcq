@@ -198,10 +198,12 @@ async function main() {
     assert.match(opening, /When the student chose the correct option on every item, say so warmly\./);
     // v8.12 (4 Dec 2026): a sentence of real appreciation when every item is correct, and the message
     // ends with one short sentence of encouragement after the closing invitation.
-    assert.match(opening, /Open this part with a short sentence of genuine appreciation for that, in your own words, the way a pleased teacher would say it, and worded differently from every sentence in earlier_encouragement\./);
+    assert.match(opening, /Open this part with a short sentence of genuine appreciation for that, in your own words, the way a pleased teacher would say it\./);
     // v8.13 (5 Dec 2026): the sign-off is general (no items, answers or reasoning) and, like the
     // appreciation, is worded differently from what the student read in earlier openings.
-    assert.match(opening, /or stop here\. Then end with one short, warm sign-off, the way a supportive teacher signs off: after a strong mini-test, congratulate the student; otherwise, encourage them for the next mini-test without suggesting the work was stronger than it was\. Keep the sign-off general: do not name items or refer to their answers, explanations or reasoning\. Word it differently from every sentence in earlier_encouragement, and do not fall back on a set phrase\.\n/);
+    assert.match(opening, /or stop here\. Then end with one short, warm sign-off, the way a supportive teacher signs off: after a strong mini-test, congratulate the student; otherwise, encourage them for the next mini-test without suggesting the work was stronger than it was\. Keep the sign-off general: do not name items or refer to their answers, explanations or reasoning\. Do not fall back on a set phrase\.\n/);
+    // v8.14: different, not a variation: no shared first word and no shared phrase with earlier sentences.
+    assert.match(opening, /\nThe appreciation and the sign-off must each be clearly different from every sentence in earlier_encouragement, not a variation of one\. Do not begin either with the same word as any of those sentences, and do not reuse their phrases, such as "Congratulations on", "I'm pleased", "Keep building" or "the next mini-test"\.\n/);
     assert.match(opening, /from profiling\. earlier_encouragement lists the sentences of appreciation and encouragement this student has already read in the openings of earlier mini-tests\. After a rejected attempt/);
     assert.doesNotMatch(contract.FEEDBACK_V8_CONVERSATION_INSTRUCTIONS, /earlier_encouragement/, "The conversation prompt does not use it");
     assert.match(opening, /Appreciation and encouragement tied to the student's work, as described above, are not empty praise\./);
@@ -230,7 +232,7 @@ async function main() {
     assert.deepEqual(studentFacingTextProblems("You got 4 out of 4 questions right."), ["score_repeated"], "A count is still rejected");
     assert.deepEqual(studentFacingTextProblems("Well done: you chose the correct option on every item. Keep up the great work on this topic!"), [],
       "Appreciation and a closing encouragement pass the student-facing checks");
-    assert.equal(contract.FEEDBACK_V8_OPENING_PROMPT_VERSION, "formative-opening-v8.13");
+    assert.equal(contract.FEEDBACK_V8_OPENING_PROMPT_VERSION, "formative-opening-v8.14");
     assert.equal(contract.FEEDBACK_V8_CONTEXT_VERSION, "formative-feedback-context-v8.2");
     assert.equal(contract.FEEDBACK_V8_CONVERSATION_PROMPT_VERSION, "formative-conversation-v8.8");
     assert.equal(contract.FeedbackV8OutputSchema.safeParse(goodReply).success, true);

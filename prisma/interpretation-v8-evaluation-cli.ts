@@ -53,7 +53,7 @@ import {
   scoreFeedback,
   scoreInterpretation
 } from "../src/lib/evaluation/interpretation-v8/score";
-import { FEEDBACK_V8_AGENT_NAME, FEEDBACK_V8_PROMPT_HASH } from "../src/lib/services/student-assessment/feedback-v8/contract";
+import { FEEDBACK_V8_AGENT_NAME, FEEDBACK_V8_OPENING_PROMPT_VERSION, FEEDBACK_V8_PROMPT_HASH } from "../src/lib/services/student-assessment/feedback-v8/contract";
 import { earlierEncouragement, encouragementSentences } from "../src/lib/services/student-assessment/feedback-v8/earlier-encouragement";
 import { INTERPRETATION_V8_AGENT_NAME, INTERPRETATION_V8_PROMPT_HASH } from "../src/lib/services/student-assessment/interpretation-v8/contract";
 
@@ -321,9 +321,9 @@ async function sequence() {
     distinct_sign_offs: signOffs.size
   };
   writeFileSync(path.join(dir, "sequence-report.md"), [
-    `# One student through ${steps} mini-tests (opening v8.13)`,
+    `# One student through ${steps} mini-tests (opening ${FEEDBACK_V8_OPENING_PROMPT_VERSION})`,
     "",
-    "Each line is what the student read: the appreciation and sign-off sentences of that opening. A reuse is a shared praise phrase (\"well done\", \"keep up\", \"congratulations on\") or a shared three-word sequence with any sentence the student had already read.",
+    "Each line is what the student read: the appreciation and sign-off sentences of that opening. A reuse is the same first word, a shared praise phrase (\"well done\", \"keep up\", \"congratulations on\") or a shared three-word sequence with any sentence the student had already read.",
     "",
     "```json", JSON.stringify(summary, null, 2), "```", "",
     ...lines

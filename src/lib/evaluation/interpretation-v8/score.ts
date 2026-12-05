@@ -742,13 +742,17 @@ function trigrams(text: string) {
 
 
 /**
- * Opening v8.13: whether the opening's appreciation or sign-off reuses wording from the sentences
- * the student already read in earlier openings: a shared praise phrase ("well done", "keep up")
- * or any shared three-word sequence that is not made only of common words.
+ * Opening v8.13/v8.14: whether the opening's appreciation or sign-off reuses wording from the
+ * sentences the student already read in earlier openings: the same first word, a shared praise
+ * phrase ("well done", "keep up") or any shared three-word sequence that is not made only of
+ * common words.
  */
 export function reusesEarlierEncouragement(message: string, earlier: string[]) {
   if (!earlier.length) return false;
-  const current = encouragementSentences(message).join(" ");
+  const sentences = encouragementSentences(message);
+  const earlierFirst = new Set(earlier.map((sentence) => words(sentence)[0]).filter(Boolean));
+  if (sentences.some((sentence) => earlierFirst.has(words(sentence)[0]))) return true;
+  const current = sentences.join(" ");
   const lowered = current.toLowerCase().replace(/[\u2018\u2019]/g, "'");
   const earlierText = earlier.join(" ").toLowerCase().replace(/[\u2018\u2019]/g, "'");
   if (PRAISE_PHRASES.some((phrase) => lowered.includes(phrase) && earlierText.includes(phrase))) return true;

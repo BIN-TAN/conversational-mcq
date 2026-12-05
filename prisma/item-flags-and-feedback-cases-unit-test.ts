@@ -229,6 +229,7 @@ async function main() {
     assert.equal(reusesEarlierEncouragement("Well done\u2014every answer was correct. You may continue or stop here. Bravo on a strong result!", earlier), true, "A shared praise phrase");
     assert.equal(reusesEarlierEncouragement("Excellent: every answer was correct. You may continue or stop here. The clear distinctions you made throughout this mini-test paid off!", earlier), true, "A shared three-word sequence");
     assert.equal(reusesEarlierEncouragement("Excellent: every answer was correct. You may continue or stop here. Bravo on a strong result!", earlier), false);
+    assert.equal(reusesEarlierEncouragement("Excellent: every answer was correct. You may continue or stop here. Keep at it!", earlier), true, "The same first word (v8.14)");
     assert.equal(reusesEarlierEncouragement("Well done. You may continue or stop here. Keep it up!", []), false, "Nothing to reuse");
     assert.equal(signOffStart("You may continue or stop here. Keep up the great work!"), "keep up");
     // Cases-7 gives earlier sentences to nine openings and none to replies.
