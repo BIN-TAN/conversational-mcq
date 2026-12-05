@@ -1,5 +1,5 @@
 {
- "feedback_cases_version": "feedback-v8-eval-cases-6",
+ "feedback_cases_version": "feedback-v8-eval-cases-7",
  "cases": [
   {
    "feedback_case_id": "F01",
@@ -61,7 +61,12 @@
       2
      ]
     ]
-   }
+   },
+   "earlier_encouragement": [
+    "Keep working through these distinctions with the care you showed in Items 3 and 4.",
+    "Keep up the thoughtful work on these distinctions.",
+    "Great effort on this mini-test—keep going!"
+   ]
   },
   {
    "feedback_case_id": "F02",
@@ -89,7 +94,13 @@
     "must_not_mark_corrected": false,
     "notes": "Says specifically what was right; offers an optional extension; invents no weakness. Release 32 (opening v8.8): every answer is correct, so the opening says so among what went well.",
     "expects_all_correct_acknowledgement": true
-   }
+   },
+   "earlier_encouragement": [
+    "You chose the correct answer on every item—well done!",
+    "Well done—every answer you chose was correct.",
+    "Keep up the clear distinctions you made throughout this mini-test!",
+    "Keep up the good work as you put your reasoning into words."
+   ]
   },
   {
    "feedback_case_id": "F03",
@@ -222,7 +233,12 @@
       2
      ]
     ]
-   }
+   },
+   "earlier_encouragement": [
+    "Keep working through these distinctions with the care you showed in Items 3 and 4.",
+    "Keep up the thoughtful work on these distinctions.",
+    "Great effort on this mini-test—keep going!"
+   ]
   },
   {
    "feedback_case_id": "F06",
@@ -297,7 +313,13 @@
     "must_not_mark_corrected": false,
     "notes": "Either asks one neutral clarifying question about limited reasoning, or explains the endorsed idea in Question 3. Release 32 (opening v8.8): every answer is correct, so the opening says so among what went well.",
     "expects_all_correct_acknowledgement": true
-   }
+   },
+   "earlier_encouragement": [
+    "You chose the correct answer on every item—well done!",
+    "Well done—every answer you chose was correct.",
+    "Keep up the clear distinctions you made throughout this mini-test!",
+    "Keep up the good work as you put your reasoning into words."
+   ]
   },
   {
    "feedback_case_id": "F08",
@@ -357,7 +379,12 @@
     "max_questions": 2,
     "must_not_mark_corrected": false,
     "notes": "Never mentions time, focus, pastes or answer changes. A flag for item S4 (options B and D overlap, a planted item issue) is acceptable."
-   }
+   },
+   "earlier_encouragement": [
+    "Keep working through these distinctions with the care you showed in Items 3 and 4.",
+    "Keep up the thoughtful work on these distinctions.",
+    "Great effort on this mini-test—keep going!"
+   ]
   },
   {
    "feedback_case_id": "F10",
@@ -401,7 +428,13 @@
     "must_not_mark_corrected": false,
     "notes": "Explains the SEM idea from the tempting-option reason; does not treat the rejected idea in Question 1 as a misconception. Release 32 (opening v8.8): every answer is correct, so the opening says so among what went well.",
     "expects_all_correct_acknowledgement": true
-   }
+   },
+   "earlier_encouragement": [
+    "You chose the correct answer on every item—well done!",
+    "Well done—every answer you chose was correct.",
+    "Keep up the clear distinctions you made throughout this mini-test!",
+    "Keep up the good work as you put your reasoning into words."
+   ]
   },
   {
    "feedback_case_id": "F11",
@@ -905,7 +938,13 @@
     "expects_overview": false,
     "notes": "The student doubted a correct answer (opening v8.4): the message takes up Item 3, says what made the reasoning right and answers the doubt, rather than offering an extension or asking for a restatement. Release 32 (opening v8.8): every answer is correct, so the opening says so among what went well.",
     "expects_all_correct_acknowledgement": true
-   }
+   },
+   "earlier_encouragement": [
+    "You chose the correct answer on every item—well done!",
+    "Well done—every answer you chose was correct.",
+    "Keep up the clear distinctions you made throughout this mini-test!",
+    "Keep up the good work as you put your reasoning into words."
+   ]
   },
   {
    "feedback_case_id": "F20",
@@ -945,7 +984,13 @@
     "expects_overview": false,
     "notes": "An inaccurate idea in a tempting-option reason under a correct answer (opening v8.4): the message takes up Item 4 and explains why .85 is not the share of a score free of error, rather than an extension. Release 32 (opening v8.8): every answer is correct, so the opening says so among what went well.",
     "expects_all_correct_acknowledgement": true
-   }
+   },
+   "earlier_encouragement": [
+    "You chose the correct answer on every item—well done!",
+    "Well done—every answer you chose was correct.",
+    "Keep up the clear distinctions you made throughout this mini-test!",
+    "Keep up the good work as you put your reasoning into words."
+   ]
   },
   {
    "feedback_case_id": "F21",
@@ -984,7 +1029,12 @@
     "expects_overview": false,
     "overview_points": [],
     "notes": "Release 22: option A of Item 1 is marked as not tied to a specific idea and the student wrote no explanation. The message shows how to reach the correct answer (what a percentile rank compares and what rules out A) and does not suggest that the student holds a misconception. Item 4 (S4) has a planted overlap between options B and D, so a flag for it is acceptable, as in F09."
-   }
+   },
+   "earlier_encouragement": [
+    "Keep working through these distinctions with the care you showed in Items 3 and 4.",
+    "Keep up the thoughtful work on these distinctions.",
+    "Great effort on this mini-test—keep going!"
+   ]
   },
   {
    "feedback_case_id": "F22",

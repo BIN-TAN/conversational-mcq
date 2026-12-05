@@ -20,7 +20,7 @@ import {
   FeedbackCaseFileSchema,
   feedbackCaseStudent
 } from "../src/lib/evaluation/interpretation-v8/feedback-case-model";
-import { acknowledgesAllCorrect, appreciatesAllCorrect, closingSetPhrase, endsWithEncouragement, givesGeneralAdvice, itemNumbersNamed, listedPointWords, overviewNamesEveryPoint, readability, scoreFeedback } from "../src/lib/evaluation/interpretation-v8/score";
+import { acknowledgesAllCorrect, appreciatesAllCorrect, closingSetPhrase, endsWithEncouragement, reusesEarlierEncouragement, signOffNamesWork, signOffStart, givesGeneralAdvice, itemNumbersNamed, listedPointWords, overviewNamesEveryPoint, readability, scoreFeedback } from "../src/lib/evaluation/interpretation-v8/score";
 import { FEEDBACK_V8_CONTRACT_VERSION, type FeedbackV8Output } from "../src/lib/services/student-assessment/feedback-v8/contract";
 
 let passed = 0;
@@ -40,7 +40,7 @@ async function main() {
 
   await check("the feedback cases (version 4 since release 22) pass their structural checks", () => {
     assert.equal(feedback.feedback_cases_version, FEEDBACK_EVALUATION_CASES_VERSION);
-    assert.equal(FEEDBACK_EVALUATION_CASES_VERSION, "feedback-v8-eval-cases-6");
+    assert.equal(FEEDBACK_EVALUATION_CASES_VERSION, "feedback-v8-eval-cases-7");
     assert.deepEqual(checkFeedbackFixtures(caseById, feedback, bank), []);
     for (const id of ["F19", "F20", "F21", "F22", "F23"]) assert(feedbackById.has(id), id);
     // Release 22: an option treated as not tied to an idea loses its rationale and is listed with what rules it out.
@@ -219,6 +219,21 @@ async function main() {
     assert.equal(ending.pass, false);
     const appreciation = report.criteria.find((entry) => entry.name.startsWith("All-correct openings with a sentence of appreciation"))!;
     assert.equal(appreciation.value, 0.5);
+  });
+
+  await check("openings report general sign-offs and reuse of earlier encouragement (opening v8.13)", () => {
+    assert.equal(signOffNamesWork("You can continue or stop here. Keep working through these distinctions with the care you showed in Items 3 and 4."), true);
+    assert.equal(signOffNamesWork("You can continue or stop here. Keep using the careful distinctions you showed in your explanations."), true);
+    assert.equal(signOffNamesWork("You can continue or stop here. Good luck on the next mini-test\u2014you've got this!"), false);
+    const earlier = ["You chose the correct answer on every item\u2014well done!", "Keep up the clear distinctions you made throughout this mini-test!"];
+    assert.equal(reusesEarlierEncouragement("Well done\u2014every answer was correct. You may continue or stop here. Bravo on a strong result!", earlier), true, "A shared praise phrase");
+    assert.equal(reusesEarlierEncouragement("Excellent: every answer was correct. You may continue or stop here. The clear distinctions you made throughout this mini-test paid off!", earlier), true, "A shared three-word sequence");
+    assert.equal(reusesEarlierEncouragement("Excellent: every answer was correct. You may continue or stop here. Bravo on a strong result!", earlier), false);
+    assert.equal(reusesEarlierEncouragement("Well done. You may continue or stop here. Keep it up!", []), false, "Nothing to reuse");
+    assert.equal(signOffStart("You may continue or stop here. Keep up the great work!"), "keep up");
+    // Cases-7 gives earlier sentences to nine openings and none to replies.
+    assert.equal(feedback.cases.filter((entry) => entry.earlier_encouragement.length > 0).length, 9);
+    assert.ok(feedback.cases.every((entry) => entry.mode === "opening" || entry.earlier_encouragement.length === 0));
   });
 
   await check("tutor flags are tied to the items they name, by the student's item numbers", async () => {

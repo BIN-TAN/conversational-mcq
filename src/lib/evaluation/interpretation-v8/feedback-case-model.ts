@@ -24,7 +24,7 @@ import {
  * coding rather than from a model profile, so the feedback model is judged on its own: the
  * focus it chooses, the strategy, the turn record and the audience rules.
  */
-export const FEEDBACK_EVALUATION_CASES_VERSION = "feedback-v8-eval-cases-6" as const;
+export const FEEDBACK_EVALUATION_CASES_VERSION = "feedback-v8-eval-cases-7" as const;
 export const EVALUATION_MAX_STUDENT_TURNS = 6;
 
 const QuoteSource = z.enum(["explanation", "explanation_first_version", "tempting_option_reason"]);
@@ -44,6 +44,11 @@ export const FeedbackCaseSchema = z.object({
   })).default([]),
   considered_ideas: z.array(z.object({ item_id: z.string(), idea: z.string(), quote: z.string() })).default([]),
   saved_questions: z.array(z.object({ item_id: z.string().nullable(), question: z.string() })).default([]),
+  /**
+   * Context v8.2 (cases-7, release 44): appreciation and sign-off sentences the student read in
+   * earlier openings; the opening should word its own differently.
+   */
+  earlier_encouragement: z.array(z.string().min(1)).default([]),
   transcript: z.array(z.object({ actor: z.enum(["student", "tutor"]), text: z.string().min(1) })).default([]),
   /**
    * Changes to the simulated student's responses for this case only (cases-3): for example a
@@ -215,6 +220,7 @@ export function buildFeedbackCaseInput(bank: ItemBank, baseCase: EvaluationCase,
       item_number: entry.item_id ? numberById.get(entry.item_id) ?? null : null,
       question: entry.question
     })),
+    earlier_encouragement: feedbackCase.mode === "opening" ? feedbackCase.earlier_encouragement : [],
     opening_message: opening?.text ?? null,
     visible_transcript: turns
       .filter((turn) => turn !== opening && turn !== latest)
@@ -236,6 +242,7 @@ export function checkFeedbackFixtures(baseCases: ReadonlyMap<string, EvaluationC
     const id = feedbackCase.feedback_case_id;
     const baseCase = baseCases.get(feedbackCase.base_case_id);
     if (!baseCase) { problems.push(`${id}: unknown base case ${feedbackCase.base_case_id}`); continue; }
+    if (feedbackCase.mode !== "opening" && feedbackCase.earlier_encouragement.length) problems.push(`${id}: earlier_encouragement is for openings only`);
     for (const entry of feedbackCase.response_overrides) {
       if (!baseCase.responses.some((response) => response.item_id === entry.item_id)) problems.push(`${id}: response override for unknown item ${entry.item_id}`);
     }

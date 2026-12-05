@@ -9,6 +9,7 @@ import {
   type FeedbackV8Input,
   type FeedbackV8Item
 } from "./contract";
+import { EARLIER_OPENINGS_READ, earlierEncouragement } from "./earlier-encouragement";
 
 /**
  * Builds the feedback v8 input for one conversation from stored records: the sealed
@@ -34,8 +35,10 @@ export async function compileFeedbackV8Context(input: { conversation_public_id: 
   const conversation = await prisma.formativeConversationSession.findUnique({
     where: { conversation_public_id: input.conversation_public_id },
     select: {
+      id: true,
       status: true,
       concept_unit_session_db_id: true,
+      assessment_session: { select: { user_db_id: true } },
       initial_student_profile: {
         select: {
           item_level_evidence: true,
@@ -154,11 +157,30 @@ export async function compileFeedbackV8Context(input: { conversation_public_id: 
     conversation_turns: conversation.conversation_turns
   });
 
+  // Context v8.2: for an opening, the appreciation and sign-off sentences of the student's own
+  // earlier openings (other conversations), so the new opening words its own differently.
+  const mode = turns.length === 0 ? "opening" : "reply";
+  const earlierOpenings = mode === "opening"
+    ? await prisma.conversationTurn.findMany({
+        where: {
+          actor_type: "agent",
+          structured_payload: { path: ["message_type"], equals: "formative_conversation_opening" },
+          formative_conversation_session: {
+            id: { not: conversation.id },
+            assessment_session: { user_db_id: conversation.assessment_session.user_db_id }
+          }
+        },
+        orderBy: { created_at: "desc" },
+        take: EARLIER_OPENINGS_READ,
+        select: { message_text: true }
+      })
+    : [];
+
   return {
     context: {
       contract_version: FEEDBACK_V8_CONTRACT_VERSION,
       context_version: FEEDBACK_V8_CONTEXT_VERSION,
-      mode: turns.length === 0 ? "opening" : "reply",
+      mode,
       topic: {
         title: built.topic.title,
         learning_objective: built.topic.learning_objective,
@@ -182,6 +204,7 @@ export async function compileFeedbackV8Context(input: { conversation_public_id: 
         item_numbers: numbers(pattern.item_ids)
       })),
       saved_questions: savedQuestions,
+      earlier_encouragement: earlierEncouragement(earlierOpenings.flatMap((turn) => (turn.message_text?.trim() ? [turn.message_text] : []))),
       opening_message: openingTurn?.text ?? null,
       visible_transcript: visible,
       latest_student_message: latest ? { sequence_index: latest.sequence_index, text: latest.text } : null,

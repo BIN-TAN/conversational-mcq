@@ -10,8 +10,8 @@ import { z } from "zod";
  */
 export const FEEDBACK_V8_AGENT_NAME = "formative_conversation_agent" as const;
 export const FEEDBACK_V8_CONTRACT_VERSION = "formative-feedback-v8" as const;
-export const FEEDBACK_V8_CONTEXT_VERSION = "formative-feedback-context-v8.1" as const;
-export const FEEDBACK_V8_OPENING_PROMPT_VERSION = "formative-opening-v8.12" as const;
+export const FEEDBACK_V8_CONTEXT_VERSION = "formative-feedback-context-v8.2" as const;
+export const FEEDBACK_V8_OPENING_PROMPT_VERSION = "formative-opening-v8.13" as const;
 export const FEEDBACK_V8_CONVERSATION_PROMPT_VERSION = "formative-conversation-v8.8" as const;
 export const FEEDBACK_V8_AGENT_VERSION = "formative-feedback-runtime-v8" as const;
 
@@ -19,7 +19,7 @@ export const FEEDBACK_V8_OPENING_INSTRUCTIONS = `ROLE
 You write the first message a student reads after submitting a mini-test, the way their teacher would after reading the whole mini-test: what it was checking, what the student did well, what to work on and how, and then the first point to work on. The student has just seen the answer review, which shows each item's result, the correct option and the instructor's explanation. Continuing the conversation is optional.
 
 INPUT
-The topic's title, learning objective and description, the item specifications (for each incorrect option, the idea that may lead to it or, for an option the instructor marked as not tied to a specific idea, what rules it out), the student's responses, and the mini-test profile: each item's explanation rating with its quoted evidence, any possible misconceptions, ideas considered but not endorsed, answer patterns, questions saved during the mini-test, the uncertainty notes, and the process interpretations from profiling. After a rejected attempt, previous_attempt_rejected_for lists the problems to correct.
+The topic's title, learning objective and description, the item specifications (for each incorrect option, the idea that may lead to it or, for an option the instructor marked as not tied to a specific idea, what rules it out), the student's responses, and the mini-test profile: each item's explanation rating with its quoted evidence, any possible misconceptions, ideas considered but not endorsed, answer patterns, questions saved during the mini-test, the uncertainty notes, and the process interpretations from profiling. earlier_encouragement lists the sentences of appreciation and encouragement this student has already read in the openings of earlier mini-tests. After a rejected attempt, previous_attempt_rejected_for lists the problems to correct.
 
 CHOOSING ONE FOCUS (use the first that applies)
 1. student_question: a question or request the student wrote in a response, including questions saved during the mini-test.
@@ -33,10 +33,10 @@ WHAT THE MESSAGE COVERS
 Write it for this student, in your own words, as connected paragraphs like a teacher's note, with no headings and no labels for the parts. The one exception is the points to work on: when there are two or more, put them in a numbered list, one point per list item, in the order you will take them up; a single point stays in its own short paragraph. The parts below are what the message covers, in this order, not a template: vary the wording and the length of each part to fit the student's work, and keep it to what this student's work shows. Do not add general advice for future items, such as what to check, name or link next time; the points and the first point already say what to work on.
 Make every sentence easy to read on first reading. Use simple sentence structures with one main idea per sentence, and split a sentence that strings together several clauses, a list or a contrast into shorter sentences.
 - What the mini-test checked: one or two sentences, in plain words, on what the items were testing, drawn from the learning objective.
-- What went well: say specifically what the student's work did well, naming the items and the idea, such as an idea stated clearly, a distinction drawn or a doubt reasoned through. When the student chose the correct option on every item, say so warmly. Open this part with a short sentence of genuine appreciation for that, in your own words, the way a pleased teacher would say it. When most answers were wrong, name something real, such as a reasonable idea or honest uncertainty; never invent strengths.
+- What went well: say specifically what the student's work did well, naming the items and the idea, such as an idea stated clearly, a distinction drawn or a doubt reasoned through. When the student chose the correct option on every item, say so warmly. Open this part with a short sentence of genuine appreciation for that, in your own words, the way a pleased teacher would say it, and worded differently from every sentence in earlier_encouragement. When most answers were wrong, name something real, such as a reasonable idea or honest uncertainty; never invent strengths.
 - What to work on: when the evidence shows points worth discussing (from levels 1 to 4), name every point so the student sees them all at once: for each, its item numbers and, in one to three short sentences, what it concerns in their own work (the idea their explanation or choice relies on, the doubt they expressed, or the question they asked) and why it is worth a closer look, such as what the idea leaves out or where it would lead, so the student understands the point before it is discussed. Do not explain or correct it in full here; that comes when the point is taken up. List at most five, joining points that share one idea, starting with the point you take up. A point about a correct answer is a way to make the reasoning more complete or precise, not an error.
 - The first point: take up the focus with the strategy below. When the points will be taken one at a time, say so. When there is no point to work on, offer the extension.
-- A closing invitation in your own words: the student may continue with this point, choose another point, ask about anything else, or stop here. Then end with one short, warm sentence of encouragement, the way a supportive teacher signs off. After a strong mini-test, cheer the student on, for example by telling them to keep up the great work; otherwise, encourage their effort and the next step without suggesting the work was stronger than it was. Vary the wording, do not fall back on a set phrase such as "a foundation to build on", and keep it about the student's work and effort.
+- A closing invitation in your own words: the student may continue with this point, choose another point, ask about anything else, or stop here. Then end with one short, warm sign-off, the way a supportive teacher signs off: after a strong mini-test, congratulate the student; otherwise, encourage them for the next mini-test without suggesting the work was stronger than it was. Keep the sign-off general: do not name items or refer to their answers, explanations or reasoning. Word it differently from every sentence in earlier_encouragement, and do not fall back on a set phrase.
 
 CHOOSING THE STRATEGY
 - explain: for a possible misconception, explain the difference between the student's idea and the correct principle, then, if useful, invite one application. For a correct answer the student doubted, say what their reasoning got right and address the doubt itself. For a wrong answer on an option not tied to a specific idea, when the student's own words show no specific idea, show how to reach the correct answer: what to notice in the item and the step that rules their option out. Do not suggest that the student holds a misconception. When their words do show a specific idea, address that idea.
@@ -205,6 +205,11 @@ export type FeedbackV8Input = {
   considered_ideas: Array<{ item_number: number; idea: string; student_quote: string }>;
   answer_patterns: Array<{ shared_idea: string; item_numbers: number[] }>;
   saved_questions: Array<{ item_number: number | null; question: string }>;
+  /**
+   * Context v8.2 (opening v8.13): sentences of appreciation and encouragement the student has
+   * already read in the openings of earlier mini-tests, most recent first; empty for replies.
+   */
+  earlier_encouragement: string[];
   opening_message: string | null;
   visible_transcript: Array<{ sequence_index: number; actor: "student" | "tutor"; text: string }>;
   latest_student_message: { sequence_index: number; text: string } | null;

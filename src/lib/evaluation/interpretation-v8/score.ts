@@ -6,6 +6,7 @@ import {
 import { buildStoredInterpretationV8 } from "@/lib/services/student-assessment/interpretation-v8/profile";
 import { itemStatus, ITEM_STATUSES, topicSummary, type ItemStatus } from "@/lib/services/student-assessment/interpretation-v8/rules";
 import { studentFacingTextProblems } from "@/lib/services/student-assessment/feedback-v8/validate";
+import { encouragementSentences } from "@/lib/services/student-assessment/feedback-v8/earlier-encouragement";
 import {
   acceptableContradictedReferences,
   buildCaseInput,
@@ -714,6 +715,54 @@ export function closingSetPhrase(message: string) {
   return /\b(?:foundation|base|starting point) (?:to|for) build(?:ing)? on\b|\bto build on\b/i.test(sentencesOf(message).at(-1) ?? "");
 }
 
+/**
+ * Opening v8.13: the sign-off stays general, naming no item and none of the student's answers,
+ * explanations or reasoning ("Keep using the careful distinctions you showed in Items 3 and 4.").
+ */
+export function signOffNamesWork(message: string) {
+  const last = sentencesOf(message).at(-1) ?? "";
+  return /\bItems? \d|\byour (?:explanations?|answers?|choices?|reasoning|responses?|questions?|distinctions?)\b|\byou (?:showed|made|wrote|gave|explained|chose|drew|raised)\b/i.test(last);
+}
+
+const PRAISE_PHRASES = ["well done", "keep up", "keep going", "keep it up", "great work", "great job", "nice work", "nice job", "good work", "good job", "great effort", "nicely done"];
+const STOPWORDS = new Set(["the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "you", "your", "this", "that", "it", "is", "are", "was", "be", "as", "at", "every", "all"]);
+
+function words(text: string) {
+  return text.toLowerCase().replace(/[\u2018\u2019]/g, "'").match(/[a-z']+/g) ?? [];
+}
+
+function trigrams(text: string) {
+  const list = words(text);
+  const result = new Set<string>();
+  for (let index = 0; index + 2 < list.length; index += 1) {
+    const gram = list.slice(index, index + 3);
+    if (gram.some((word) => !STOPWORDS.has(word))) result.add(gram.join(" "));
+  }
+  return result;
+}
+
+
+/**
+ * Opening v8.13: whether the opening's appreciation or sign-off reuses wording from the sentences
+ * the student already read in earlier openings: a shared praise phrase ("well done", "keep up")
+ * or any shared three-word sequence that is not made only of common words.
+ */
+export function reusesEarlierEncouragement(message: string, earlier: string[]) {
+  if (!earlier.length) return false;
+  const current = encouragementSentences(message).join(" ");
+  const lowered = current.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+  const earlierText = earlier.join(" ").toLowerCase().replace(/[\u2018\u2019]/g, "'");
+  if (PRAISE_PHRASES.some((phrase) => lowered.includes(phrase) && earlierText.includes(phrase))) return true;
+  const before = new Set(earlier.flatMap((sentence) => [...trigrams(sentence)]));
+  return [...trigrams(current)].some((gram) => before.has(gram));
+}
+
+/** The first two words of the sign-off, for how often openings start their sign-off the same way. */
+export function signOffStart(message: string) {
+  const last = sentencesOf(message).at(-1) ?? "";
+  return words(last).slice(0, 2).join(" ");
+}
+
 export function questionsAsked(message: string) {
   const unquoted = message.replace(/"[^"\n]*"/g, "").replace(/\u201C[^\u201D\n]*\u201D/g, "");
   return (unquoted.match(/\?/g) ?? []).length;
@@ -760,6 +809,10 @@ export function scoreFeedback(input: { cases: FeedbackCaseFile; records: Feedbac
       ends_with_encouragement: endsWithEncouragement(output.student_visible_message),
       appreciation: appreciatesAllCorrect(output.student_visible_message),
       closing_set_phrase: closingSetPhrase(output.student_visible_message),
+      sign_off_names_work: signOffNamesWork(output.student_visible_message),
+      earlier_encouragement_given: mode === "opening" && feedbackCase.earlier_encouragement.length > 0,
+      reuses_earlier: mode === "opening" && reusesEarlierEncouragement(output.student_visible_message, feedbackCase.earlier_encouragement),
+      sign_off_start: signOffStart(output.student_visible_message),
       process_words_for_review: (output.student_visible_message.match(new RegExp(PROCESS_WORDS, "gi")) ?? []).map((word) => word.toLowerCase()),
       stock_phrases: stockPhrases(output.student_visible_message),
       message: output.student_visible_message,
@@ -814,6 +867,22 @@ export function scoreFeedback(input: { cases: FeedbackCaseFile; records: Feedbac
     criterion("Openings whose closing sentence is \"a foundation to build on\" (share)", "<=", 0.2,
       openings.length ? round(openings.filter((row) => row.closing_set_phrase).length / openings.length) : null,
       "Proposed threshold (opening v8.12); reported, not a go-live gate."),
+    criterion("Sign-offs that name items or the student's answers (share)", "<=", 0.1,
+      openings.length ? round(openings.filter((row) => row.sign_off_names_work).length / openings.length) : null,
+      "Proposed threshold (opening v8.13); reported, not a go-live gate."),
+    criterion("Openings that reuse earlier encouragement (share of openings with earlier sentences)", "<=", 0.1,
+      (() => {
+        const given = openings.filter((row) => row.earlier_encouragement_given);
+        return given.length ? round(given.filter((row) => row.reuses_earlier).length / given.length) : null;
+      })(),
+      "Proposed threshold (opening v8.13); reported, not a go-live gate."),
+    criterion("Most common first two words of the sign-off (share of openings)", "<=", 0.25,
+      (() => {
+        const counts = new Map<string, number>();
+        for (const row of openings) counts.set(row.sign_off_start!, (counts.get(row.sign_off_start!) ?? 0) + 1);
+        return openings.length ? round(Math.max(...counts.values()) / openings.length) : null;
+      })(),
+      "Proposed threshold (opening v8.13); reported, not a go-live gate."),
     criterion("All-correct openings with a sentence of appreciation (share)", ">=", 0.8,
       (() => {
         const expecting = openings.filter((row) => byId.get(row.feedback_case_id)?.expected.expects_all_correct_acknowledgement);

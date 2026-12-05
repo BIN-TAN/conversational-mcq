@@ -46,7 +46,7 @@ async function main() {
     topic: { title: "Variability", learning_objective: "Interpret SD as spread.", description: "SD is typical distance from the mean." },
     profile_available: true, items: [item(1, "not_supported"), item(2, "supported")],
     possible_misconceptions: [{ item_numbers: [1], idea: "A larger mean means larger spread.", student_quote: "the mean is bigger so it spreads more", endorsement: "endorsed" }],
-    considered_ideas: [], answer_patterns: [], saved_questions: [], opening_message: null, visible_transcript: [], latest_student_message: null,
+    considered_ideas: [], answer_patterns: [], saved_questions: [], earlier_encouragement: [], opening_message: null, visible_transcript: [], latest_student_message: null,
     lifecycle: { student_turns_used: 0, max_student_turns: 30, final_allowed_turn: false, another_student_turn_available: true }
   };
   const reply: Input = {
@@ -144,6 +144,23 @@ async function main() {
       "The prompt does not lead the model into wording the note check rejects");
   });
 
+  await check("earlier openings pass only their appreciation and sign-off sentences (context v8.2)", async () => {
+    const { encouragementSentences, earlierEncouragement, EARLIER_ENCOURAGEMENT_MAX } = await import("../src/lib/services/student-assessment/feedback-v8/earlier-encouragement");
+    const v812 = "This mini-test checked reliability. You chose the correct answer on every item\u2014well done! In Item 1, you separated two ideas.\n\n1. Item 2: the SEM.\n\nYou can continue with this point, ask about anything else, or stop here. Keep up the clear distinctions you made throughout this mini-test!";
+    assert.deepEqual(encouragementSentences(v812), ["You chose the correct answer on every item\u2014well done!", "Keep up the clear distinctions you made throughout this mini-test!"]);
+    const v811 = "This mini-test checked reliability. You chose the correct answer on every item. You can continue with this point, ask about something else, or stop here.";
+    assert.deepEqual(encouragementSentences(v811), [], "An older opening that ends with the invitation passes nothing");
+    assert.deepEqual(encouragementSentences("Which point would you like to start with? Great question to think about?"), []);
+    const list = earlierEncouragement([v812, v812, "Nice work on this one. You may continue or stop here. See you at the next mini-test!"]);
+    assert.deepEqual(list, ["You chose the correct answer on every item\u2014well done!", "Keep up the clear distinctions you made throughout this mini-test!", "Nice work on this one.", "See you at the next mini-test!"], "Most recent first, without duplicates");
+    assert.ok(earlierEncouragement(Array.from({ length: 30 }, (_, index) => `Opening ${index}. Well done on test ${index}. Or stop here. Sign-off number ${index}!`)).length <= EARLIER_ENCOURAGEMENT_MAX);
+    const source = readFileSync(path.join(process.cwd(), "src/lib/services/student-assessment/feedback-v8/context.ts"), "utf8");
+    assert.match(source, /structured_payload: \{ path: \["message_type"\], equals: "formative_conversation_opening" \}/);
+    assert.match(source, /assessment_session: \{ user_db_id: conversation\.assessment_session\.user_db_id \}/, "Only the same student's openings are read");
+    assert.match(source, /id: \{ not: conversation\.id \}/, "The current conversation is excluded");
+    assert.match(source, /const earlierOpenings = mode === "opening"/, "Replies do not read earlier openings");
+  });
+
   await check("Prompts are the documented text and the hash is stable", () => {
     assert.match(contract.FEEDBACK_V8_OPENING_INSTRUCTIONS, /CHOOSING ONE FOCUS \(use the first that applies\)/);
     assert.match(contract.FEEDBACK_V8_OPENING_INSTRUCTIONS, /Never mention process data or anything inferred from them/);
@@ -179,8 +196,12 @@ async function main() {
     assert.match(opening, /When the student chose the correct option on every item, say so warmly\./);
     // v8.12 (4 Dec 2026): a sentence of real appreciation when every item is correct, and the message
     // ends with one short sentence of encouragement after the closing invitation.
-    assert.match(opening, /Open this part with a short sentence of genuine appreciation for that, in your own words, the way a pleased teacher would say it\./);
-    assert.match(opening, /or stop here\. Then end with one short, warm sentence of encouragement, the way a supportive teacher signs off\. After a strong mini-test, cheer the student on, for example by telling them to keep up the great work; otherwise, encourage their effort and the next step without suggesting the work was stronger than it was\. Vary the wording, do not fall back on a set phrase such as "a foundation to build on", and keep it about the student's work and effort\.\n/);
+    assert.match(opening, /Open this part with a short sentence of genuine appreciation for that, in your own words, the way a pleased teacher would say it, and worded differently from every sentence in earlier_encouragement\./);
+    // v8.13 (5 Dec 2026): the sign-off is general (no items, answers or reasoning) and, like the
+    // appreciation, is worded differently from what the student read in earlier openings.
+    assert.match(opening, /or stop here\. Then end with one short, warm sign-off, the way a supportive teacher signs off: after a strong mini-test, congratulate the student; otherwise, encourage them for the next mini-test without suggesting the work was stronger than it was\. Keep the sign-off general: do not name items or refer to their answers, explanations or reasoning\. Word it differently from every sentence in earlier_encouragement, and do not fall back on a set phrase\.\n/);
+    assert.match(opening, /from profiling\. earlier_encouragement lists the sentences of appreciation and encouragement this student has already read in the openings of earlier mini-tests\. After a rejected attempt/);
+    assert.doesNotMatch(contract.FEEDBACK_V8_CONVERSATION_INSTRUCTIONS, /earlier_encouragement/, "The conversation prompt does not use it");
     assert.match(opening, /Appreciation and encouragement tied to the student's work, as described above, are not empty praise\./);
     assert.doesNotMatch(contract.FEEDBACK_V8_CONVERSATION_INSTRUCTIONS, /sentence of encouragement|not empty praise/, "The conversation prompt is unchanged");
     assert.match(opening, /never invent strengths/);
@@ -207,7 +228,8 @@ async function main() {
     assert.deepEqual(studentFacingTextProblems("You got 4 out of 4 questions right."), ["score_repeated"], "A count is still rejected");
     assert.deepEqual(studentFacingTextProblems("Well done: you chose the correct option on every item. Keep up the great work on this topic!"), [],
       "Appreciation and a closing encouragement pass the student-facing checks");
-    assert.equal(contract.FEEDBACK_V8_OPENING_PROMPT_VERSION, "formative-opening-v8.12");
+    assert.equal(contract.FEEDBACK_V8_OPENING_PROMPT_VERSION, "formative-opening-v8.13");
+    assert.equal(contract.FEEDBACK_V8_CONTEXT_VERSION, "formative-feedback-context-v8.2");
     assert.equal(contract.FEEDBACK_V8_CONVERSATION_PROMPT_VERSION, "formative-conversation-v8.8");
     assert.equal(contract.FeedbackV8OutputSchema.safeParse(goodReply).success, true);
   });
