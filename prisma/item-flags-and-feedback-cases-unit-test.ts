@@ -20,7 +20,7 @@ import {
   FeedbackCaseFileSchema,
   feedbackCaseStudent
 } from "../src/lib/evaluation/interpretation-v8/feedback-case-model";
-import { acknowledgesAllCorrect, appreciatesAllCorrect, endsWithEncouragement, givesGeneralAdvice, itemNumbersNamed, listedPointWords, overviewNamesEveryPoint, readability, scoreFeedback } from "../src/lib/evaluation/interpretation-v8/score";
+import { acknowledgesAllCorrect, appreciatesAllCorrect, closingSetPhrase, endsWithEncouragement, givesGeneralAdvice, itemNumbersNamed, listedPointWords, overviewNamesEveryPoint, readability, scoreFeedback } from "../src/lib/evaluation/interpretation-v8/score";
 import { FEEDBACK_V8_CONTRACT_VERSION, type FeedbackV8Output } from "../src/lib/services/student-assessment/feedback-v8/contract";
 
 let passed = 0;
@@ -195,6 +195,9 @@ async function main() {
     assert.equal(endsWithEncouragement("You can continue with this point, choose another point, ask about something else, or stop here. Keep up the great work!"), true);
     assert.equal(endsWithEncouragement("You can continue with this point, ask about something else, or stop here. You are making real progress with these ideas."), true);
     assert.equal(endsWithEncouragement("You can continue with this point, choose another point, ask about something else, or stop here."), false);
+    assert.equal(endsWithEncouragement("You can continue or stop here. Which point would you like to start with?"), false);
+    assert.equal(closingSetPhrase("You can continue or stop here. Your explanation in Item 3 gives us a useful foundation to build on."), true);
+    assert.equal(closingSetPhrase("You can continue or stop here. Keep up the great work!"), false);
     assert.equal(endsWithEncouragement("You're welcome to continue with that point, discuss another item, ask about anything else, or stop here."), false);
     assert.equal(appreciatesAllCorrect("This mini-test checked reliability. Well done: you chose the correct option on every item."), true);
     assert.equal(appreciatesAllCorrect("This mini-test checked reliability. You chose the correct answer on every item. In Item 1, you separated two ideas."), false);
@@ -211,7 +214,7 @@ async function main() {
       record("F02", "Nice work: you chose the correct option on every item. You may continue or stop here. Keep up the great work!"),
       record("F07", "You chose the correct answer on every item. You may continue or stop here.")
     ] });
-    const ending = report.criteria.find((entry) => entry.name.startsWith("Openings that end with a sentence of encouragement"))!;
+    const ending = report.criteria.find((entry) => entry.name.startsWith("Openings that end with a sentence after the closing invitation"))!;
     assert.equal(ending.value, 0.5);
     assert.equal(ending.pass, false);
     const appreciation = report.criteria.find((entry) => entry.name.startsWith("All-correct openings with a sentence of appreciation"))!;

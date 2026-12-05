@@ -686,7 +686,6 @@ export function listedPointWords(message: string) {
 }
 
 const APPRECIATION = /\b(?:well done|nice work|nicely done|great (?:work|job|result|effort)|good (?:work|job)|excellent|impressive|congratulations|strong (?:work|result|performance|showing)|terrific|wonderful|fantastic|outstanding|way to go|really (?:well|good))\b/i;
-const ENCOURAGEMENT = /\b(?:keep (?:it )?up|keep going|keep at it|keep building|well done|nice work|nicely done|great (?:work|job|effort|start|result)|good (?:work|job|effort|start)|excellent|strong|proud|progress|effort|terrific|wonderful|fantastic|impressive|on the right track|you(?:['\u2019]ve| have) got this|solid|improving|growing)\b/i;
 
 function sentencesOf(message: string) {
   return message.trim().split(/(?<=[.!?])\s+/).filter(Boolean);
@@ -701,12 +700,18 @@ export function appreciatesAllCorrect(message: string) {
 }
 
 /**
- * Opening v8.12: the message ends with one short sentence of encouragement after the closing
- * invitation, rather than with the invitation itself ("…, or stop here.").
+ * Opening v8.12: the message ends with one sentence after the closing invitation, rather than
+ * with the invitation itself ("…, or stop here."). Structural only: whether that sentence reads as
+ * warm encouragement is judged by reading the openings, and a set phrase is counted separately.
  */
 export function endsWithEncouragement(message: string) {
   const last = sentencesOf(message).at(-1) ?? "";
-  return !/\bstop here\b|\bask about\b/i.test(last) && ENCOURAGEMENT.test(last);
+  return Boolean(last) && !/\bstop here\b|\bask about\b/i.test(last) && !last.includes("?");
+}
+
+/** Opening v8.12: the closing sentence falls back on the set phrase "a foundation to build on". */
+export function closingSetPhrase(message: string) {
+  return /\b(?:foundation|base|starting point) (?:to|for) build(?:ing)? on\b|\bto build on\b/i.test(sentencesOf(message).at(-1) ?? "");
 }
 
 export function questionsAsked(message: string) {
@@ -754,6 +759,7 @@ export function scoreFeedback(input: { cases: FeedbackCaseFile; records: Feedbac
       general_advice: givesGeneralAdvice(output.student_visible_message),
       ends_with_encouragement: endsWithEncouragement(output.student_visible_message),
       appreciation: appreciatesAllCorrect(output.student_visible_message),
+      closing_set_phrase: closingSetPhrase(output.student_visible_message),
       process_words_for_review: (output.student_visible_message.match(new RegExp(PROCESS_WORDS, "gi")) ?? []).map((word) => word.toLowerCase()),
       stock_phrases: stockPhrases(output.student_visible_message),
       message: output.student_visible_message,
@@ -802,8 +808,11 @@ export function scoreFeedback(input: { cases: FeedbackCaseFile; records: Feedbac
     criterion("Median words per listed point in openings", ">=", 20,
       median(openings.flatMap((row) => listedPointWords(row.message!))),
       "Proposed threshold (opening v8.11); reported, not a go-live gate."),
-    criterion("Openings that end with a sentence of encouragement (share)", ">=", 0.8,
+    criterion("Openings that end with a sentence after the closing invitation (share)", ">=", 0.8,
       openings.length ? round(openings.filter((row) => row.ends_with_encouragement).length / openings.length) : null,
+      "Proposed threshold (opening v8.12); reported, not a go-live gate."),
+    criterion("Openings whose closing sentence is \"a foundation to build on\" (share)", "<=", 0.2,
+      openings.length ? round(openings.filter((row) => row.closing_set_phrase).length / openings.length) : null,
       "Proposed threshold (opening v8.12); reported, not a go-live gate."),
     criterion("All-correct openings with a sentence of appreciation (share)", ">=", 0.8,
       (() => {

@@ -180,7 +180,7 @@ async function main() {
     // v8.12 (4 Dec 2026): a sentence of real appreciation when every item is correct, and the message
     // ends with one short sentence of encouragement after the closing invitation.
     assert.match(opening, /Open this part with a short sentence of genuine appreciation for that, in your own words, the way a pleased teacher would say it\./);
-    assert.match(opening, /or stop here\. Then end with one short, sincere sentence of encouragement that fits this student's work: after a strong mini-test, recognize it warmly; otherwise, encourage their effort and the next step without suggesting the work was stronger than it was\. Vary the wording, and keep it about the student's work and effort\.\n/);
+    assert.match(opening, /or stop here\. Then end with one short, warm sentence of encouragement, the way a supportive teacher signs off\. After a strong mini-test, cheer the student on, for example by telling them to keep up the great work; otherwise, encourage their effort and the next step without suggesting the work was stronger than it was\. Vary the wording, do not fall back on a set phrase such as "a foundation to build on", and keep it about the student's work and effort\.\n/);
     assert.match(opening, /Appreciation and encouragement tied to the student's work, as described above, are not empty praise\./);
     assert.doesNotMatch(contract.FEEDBACK_V8_CONVERSATION_INSTRUCTIONS, /sentence of encouragement|not empty praise/, "The conversation prompt is unchanged");
     assert.match(opening, /never invent strengths/);
