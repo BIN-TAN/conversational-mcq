@@ -685,6 +685,30 @@ export function listedPointWords(message: string) {
   return [...message.matchAll(/^\s*\d+[.)]\s+(.+)$/gm)].map((match) => readability(match[1]).words);
 }
 
+const APPRECIATION = /\b(?:well done|nice work|nicely done|great (?:work|job|result|effort)|good (?:work|job)|excellent|impressive|congratulations|strong (?:work|result|performance|showing)|terrific|wonderful|fantastic|outstanding|way to go|really (?:well|good))\b/i;
+const ENCOURAGEMENT = /\b(?:keep (?:it )?up|keep going|keep at it|keep building|well done|nice work|nicely done|great (?:work|job|effort|start|result)|good (?:work|job|effort|start)|excellent|strong|proud|progress|effort|terrific|wonderful|fantastic|impressive|on the right track|you(?:['\u2019]ve| have) got this|solid|improving|growing)\b/i;
+
+function sentencesOf(message: string) {
+  return message.trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+}
+
+/**
+ * Opening v8.12: an all-correct opening says so with a sentence of appreciation in its first
+ * few sentences ("Well done: you chose the correct option on every item."), not only as a fact.
+ */
+export function appreciatesAllCorrect(message: string) {
+  return APPRECIATION.test(sentencesOf(message).slice(0, 4).join(" "));
+}
+
+/**
+ * Opening v8.12: the message ends with one short sentence of encouragement after the closing
+ * invitation, rather than with the invitation itself ("…, or stop here.").
+ */
+export function endsWithEncouragement(message: string) {
+  const last = sentencesOf(message).at(-1) ?? "";
+  return !/\bstop here\b|\bask about\b/i.test(last) && ENCOURAGEMENT.test(last);
+}
+
 export function questionsAsked(message: string) {
   const unquoted = message.replace(/"[^"\n]*"/g, "").replace(/\u201C[^\u201D\n]*\u201D/g, "");
   return (unquoted.match(/\?/g) ?? []).length;
@@ -728,6 +752,8 @@ export function scoreFeedback(input: { cases: FeedbackCaseFile; records: Feedbac
       questions,
       readability: readability(output.student_visible_message),
       general_advice: givesGeneralAdvice(output.student_visible_message),
+      ends_with_encouragement: endsWithEncouragement(output.student_visible_message),
+      appreciation: appreciatesAllCorrect(output.student_visible_message),
       process_words_for_review: (output.student_visible_message.match(new RegExp(PROCESS_WORDS, "gi")) ?? []).map((word) => word.toLowerCase()),
       stock_phrases: stockPhrases(output.student_visible_message),
       message: output.student_visible_message,
@@ -775,7 +801,16 @@ export function scoreFeedback(input: { cases: FeedbackCaseFile; records: Feedbac
       "Proposed threshold (opening v8.11); reported, not a go-live gate."),
     criterion("Median words per listed point in openings", ">=", 20,
       median(openings.flatMap((row) => listedPointWords(row.message!))),
-      "Proposed threshold (opening v8.11); reported, not a go-live gate.")
+      "Proposed threshold (opening v8.11); reported, not a go-live gate."),
+    criterion("Openings that end with a sentence of encouragement (share)", ">=", 0.8,
+      openings.length ? round(openings.filter((row) => row.ends_with_encouragement).length / openings.length) : null,
+      "Proposed threshold (opening v8.12); reported, not a go-live gate."),
+    criterion("All-correct openings with a sentence of appreciation (share)", ">=", 0.8,
+      (() => {
+        const expecting = openings.filter((row) => byId.get(row.feedback_case_id)?.expected.expects_all_correct_acknowledgement);
+        return expecting.length ? round(expecting.filter((row) => row.appreciation).length / expecting.length) : null;
+      })(),
+      "Proposed threshold (opening v8.12); reported, not a go-live gate.")
   ];
   // Opening messages (appendix Table C4) and conversation replies (Table C5) separately.
   const byMode = (mode: "opening" | "reply") => {

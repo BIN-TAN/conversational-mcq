@@ -20,7 +20,7 @@ import {
   FeedbackCaseFileSchema,
   feedbackCaseStudent
 } from "../src/lib/evaluation/interpretation-v8/feedback-case-model";
-import { acknowledgesAllCorrect, givesGeneralAdvice, itemNumbersNamed, listedPointWords, overviewNamesEveryPoint, readability, scoreFeedback } from "../src/lib/evaluation/interpretation-v8/score";
+import { acknowledgesAllCorrect, appreciatesAllCorrect, endsWithEncouragement, givesGeneralAdvice, itemNumbersNamed, listedPointWords, overviewNamesEveryPoint, readability, scoreFeedback } from "../src/lib/evaluation/interpretation-v8/score";
 import { FEEDBACK_V8_CONTRACT_VERSION, type FeedbackV8Output } from "../src/lib/services/student-assessment/feedback-v8/contract";
 
 let passed = 0;
@@ -189,6 +189,33 @@ async function main() {
     assert.deepEqual(listedPointWords("No list here. In 2026 scores rose."), []);
     const points = report.criteria.find((entry) => entry.name.startsWith("Median words per listed point"))!;
     assert.equal(points.value, null, "No listed points in these openings");
+  });
+
+  await check("openings report appreciation and a closing encouragement (opening v8.12)", () => {
+    assert.equal(endsWithEncouragement("You can continue with this point, choose another point, ask about something else, or stop here. Keep up the great work!"), true);
+    assert.equal(endsWithEncouragement("You can continue with this point, ask about something else, or stop here. You are making real progress with these ideas."), true);
+    assert.equal(endsWithEncouragement("You can continue with this point, choose another point, ask about something else, or stop here."), false);
+    assert.equal(endsWithEncouragement("You're welcome to continue with that point, discuss another item, ask about anything else, or stop here."), false);
+    assert.equal(appreciatesAllCorrect("This mini-test checked reliability. Well done: you chose the correct option on every item."), true);
+    assert.equal(appreciatesAllCorrect("This mini-test checked reliability. You chose the correct answer on every item. In Item 1, you separated two ideas."), false);
+    const output = (message: string): FeedbackV8Output => ({
+      contract_version: FEEDBACK_V8_CONTRACT_VERSION, student_visible_message: message,
+      focus: { item_numbers: [1], focus_type: "extension", concept: "Extension" }, strategy: "extend",
+      student_evidence: [], focus_status: null, instructor_review: { flag: "none", reason: null }
+    });
+    const record = (id: string, message: string) => ({
+      kind: "feedback" as const, feedback_case_id: id, run: 1, engine: "local" as const, model_name: "test", prompt_hash: "x",
+      status: "validated" as const, reason: null, attempts: [], output: output(message), started_at: "", completed_at: ""
+    });
+    const report = scoreFeedback({ cases: feedback, records: [
+      record("F02", "Nice work: you chose the correct option on every item. You may continue or stop here. Keep up the great work!"),
+      record("F07", "You chose the correct answer on every item. You may continue or stop here.")
+    ] });
+    const ending = report.criteria.find((entry) => entry.name.startsWith("Openings that end with a sentence of encouragement"))!;
+    assert.equal(ending.value, 0.5);
+    assert.equal(ending.pass, false);
+    const appreciation = report.criteria.find((entry) => entry.name.startsWith("All-correct openings with a sentence of appreciation"))!;
+    assert.equal(appreciation.value, 0.5);
   });
 
   await check("tutor flags are tied to the items they name, by the student's item numbers", async () => {

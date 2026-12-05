@@ -177,6 +177,12 @@ async function main() {
     assert.match(opening, /Length is fine when it serves the student\./);
     assert.doesNotMatch(opening, /never more than 250|about 200 words/);
     assert.match(opening, /When the student chose the correct option on every item, say so warmly\./);
+    // v8.12 (4 Dec 2026): a sentence of real appreciation when every item is correct, and the message
+    // ends with one short sentence of encouragement after the closing invitation.
+    assert.match(opening, /Open this part with a short sentence of genuine appreciation for that, in your own words, the way a pleased teacher would say it\./);
+    assert.match(opening, /or stop here\. Then end with one short, sincere sentence of encouragement that fits this student's work: after a strong mini-test, recognize it warmly; otherwise, encourage their effort and the next step without suggesting the work was stronger than it was\. Vary the wording, and keep it about the student's work and effort\.\n/);
+    assert.match(opening, /Appreciation and encouragement tied to the student's work, as described above, are not empty praise\./);
+    assert.doesNotMatch(contract.FEEDBACK_V8_CONVERSATION_INSTRUCTIONS, /sentence of encouragement|not empty praise/, "The conversation prompt is unchanged");
     assert.match(opening, /never invent strengths/);
     assert.match(opening, /name every point so the student sees them all at once/);
     assert.match(opening, /the idea their explanation or choice relies on, the doubt they expressed, or the question they asked/);
@@ -199,7 +205,9 @@ async function main() {
     assert.deepEqual(studentFacingTextProblems("You chose the correct option on every item, and your explanation for Item 1 clearly links a larger a to a steeper curve."), [],
       "The encouragement passes the student-facing checks");
     assert.deepEqual(studentFacingTextProblems("You got 4 out of 4 questions right."), ["score_repeated"], "A count is still rejected");
-    assert.equal(contract.FEEDBACK_V8_OPENING_PROMPT_VERSION, "formative-opening-v8.11");
+    assert.deepEqual(studentFacingTextProblems("Well done: you chose the correct option on every item. Keep up the great work on this topic!"), [],
+      "Appreciation and a closing encouragement pass the student-facing checks");
+    assert.equal(contract.FEEDBACK_V8_OPENING_PROMPT_VERSION, "formative-opening-v8.12");
     assert.equal(contract.FEEDBACK_V8_CONVERSATION_PROMPT_VERSION, "formative-conversation-v8.8");
     assert.equal(contract.FeedbackV8OutputSchema.safeParse(goodReply).success, true);
   });
