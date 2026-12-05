@@ -49,10 +49,12 @@ import {
   coderAgreement,
   expectationsFromFixtures,
   expectationsFromReference,
+  reusesEarlierEncouragement,
   scoreFeedback,
   scoreInterpretation
 } from "../src/lib/evaluation/interpretation-v8/score";
 import { FEEDBACK_V8_AGENT_NAME, FEEDBACK_V8_PROMPT_HASH } from "../src/lib/services/student-assessment/feedback-v8/contract";
+import { earlierEncouragement, encouragementSentences } from "../src/lib/services/student-assessment/feedback-v8/earlier-encouragement";
 import { INTERPRETATION_V8_AGENT_NAME, INTERPRETATION_V8_PROMPT_HASH } from "../src/lib/services/student-assessment/interpretation-v8/contract";
 
 const FIXTURES = path.resolve(process.cwd(), "src/lib/evaluation/interpretation-v8/fixtures");
@@ -261,8 +263,81 @@ function score(runDir: string) {
   }
 }
 
+/**
+ * Opening v8.13: one simulated student through a course of mini-tests. Each step is one opening
+ * (cycling through --sequence-cases), given the appreciation and sign-off sentences of the
+ * openings before it, exactly as the application passes them. Reports, step by step, what the
+ * student read and whether any of it repeats wording the student had already read.
+ *   eval:v8 -- sequence --engine live --allow-live --steps 20 [--sequence-cases F02,F05,...]
+ */
+async function sequence() {
+  const { bank, cases, feedback, problems } = loadFixtures();
+  if (problems.length || !feedback) throw new Error(`Fix the fixtures first:\n- ${problems.join("\n- ")}`);
+  const engineKind = option("--engine") ?? "local";
+  if (engineKind !== "local" && engineKind !== "live") throw new Error("--engine is local or live.");
+  const steps = Number(option("--steps") ?? 20);
+  const ids = (option("--sequence-cases") ?? "F02,F05,F10,F09,F19,F01,F20,F21,F07,F08").split(",").map((entry) => entry.trim());
+  const sequenceCases = ids.map((id) => {
+    const found = feedback.cases.find((entry) => entry.feedback_case_id === id && entry.mode === "opening");
+    if (!found) throw new Error(`${id} is not an opening case.`);
+    const base = cases.cases.find((entry) => entry.case_id === found.base_case_id)!;
+    return { feedbackCase: found, base };
+  });
+  const maxCalls = Number(option("--max-calls") ?? 80);
+  if (engineKind === "live" && steps * 3 > maxCalls) throw new Error(`At most ${steps * 3} calls exceeds --max-calls ${maxCalls}.`);
+  const engine: EvaluationEngine = engineKind === "live" ? await liveEngine() : { kind: "local" };
+  const dir = outDir(`sequence-${engineKind}-${stamp()}`);
+  const runsFile = path.join(dir, "sequence-runs.jsonl");
+  const openingsMostRecentFirst: string[] = [];
+  const lines: string[] = [];
+  let given = 0;
+  let reusedWithinHistory = 0;
+  let repeatedSignOffs = 0;
+  const signOffs = new Set<string>();
+  for (let step = 1; step <= steps; step += 1) {
+    const { feedbackCase, base } = sequenceCases[(step - 1) % sequenceCases.length];
+    const history = earlierEncouragement(openingsMostRecentFirst);
+    const record = await runFeedbackCase({ bank, base_case: base, feedback_case: { ...feedbackCase, earlier_encouragement: history }, run: step, engine });
+    appendFileSync(runsFile, `${JSON.stringify({ ...record, sequence_step: step, earlier_encouragement: history })}\n`);
+    const message = record.output?.student_visible_message;
+    if (!message) { lines.push(`${step}. ${feedbackCase.feedback_case_id}: no validated output (${record.reason})`); continue; }
+    const encouragement = encouragementSentences(message);
+    const reused = reusesEarlierEncouragement(message, history);
+    const signOff = encouragement.at(-1) ?? "";
+    const repeated = signOffs.has(signOff.toLowerCase());
+    if (history.length) { given += 1; if (reused) reusedWithinHistory += 1; }
+    if (repeated) repeatedSignOffs += 1;
+    signOffs.add(signOff.toLowerCase());
+    lines.push(`${step}. ${feedbackCase.feedback_case_id}${reused ? " [reuses earlier wording]" : ""}${repeated ? " [same sign-off as before]" : ""}: ${encouragement.join(" | ")}`);
+    console.log(lines.at(-1));
+    openingsMostRecentFirst.unshift(message);
+  }
+  const summary = {
+    steps,
+    validated: openingsMostRecentFirst.length,
+    openings_given_earlier_sentences: given,
+    openings_reusing_earlier_wording: reusedWithinHistory,
+    sign_offs_repeated_word_for_word: repeatedSignOffs,
+    distinct_sign_offs: signOffs.size
+  };
+  writeFileSync(path.join(dir, "sequence-report.md"), [
+    `# One student through ${steps} mini-tests (opening v8.13)`,
+    "",
+    "Each line is what the student read: the appreciation and sign-off sentences of that opening. A reuse is a shared praise phrase (\"well done\", \"keep up\", \"congratulations on\") or a shared three-word sequence with any sentence the student had already read.",
+    "",
+    "```json", JSON.stringify(summary, null, 2), "```", "",
+    ...lines
+  ].join("\n"));
+  console.log(JSON.stringify(summary, null, 2));
+  console.log(`Report: ${path.join(dir, "sequence-report.md")}`);
+}
+
 async function main() {
   switch (command) {
+    case "sequence": {
+      await sequence();
+      return;
+    }
     case "check": {
       const { bank, cases, feedback, problems, paths } = loadFixtures();
       console.log(JSON.stringify({ fixtures: paths, ...fixtureSummary(bank, cases), feedback_cases: feedback?.cases.length ?? 0, problems }, null, 2));

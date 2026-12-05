@@ -149,7 +149,9 @@ async function main() {
     const v812 = "This mini-test checked reliability. You chose the correct answer on every item\u2014well done! In Item 1, you separated two ideas.\n\n1. Item 2: the SEM.\n\nYou can continue with this point, ask about anything else, or stop here. Keep up the clear distinctions you made throughout this mini-test!";
     assert.deepEqual(encouragementSentences(v812), ["You chose the correct answer on every item\u2014well done!", "Keep up the clear distinctions you made throughout this mini-test!"]);
     const v811 = "This mini-test checked reliability. You chose the correct answer on every item. You can continue with this point, ask about something else, or stop here.";
-    assert.deepEqual(encouragementSentences(v811), [], "An older opening that ends with the invitation passes nothing");
+    assert.deepEqual(encouragementSentences(v811), ["You chose the correct answer on every item."], "An older opening passes its all-correct sentence, not the invitation");
+    assert.deepEqual(encouragementSentences("This mini-test checked reliability. I'm pleased to see that every answer was correct. In Item 2, you linked two ideas. You may continue or stop here."),
+      ["I'm pleased to see that every answer was correct."], "Quieter appreciation is caught");
     assert.deepEqual(encouragementSentences("Which point would you like to start with? Great question to think about?"), []);
     const list = earlierEncouragement([v812, v812, "Nice work on this one. You may continue or stop here. See you at the next mini-test!"]);
     assert.deepEqual(list, ["You chose the correct answer on every item\u2014well done!", "Keep up the clear distinctions you made throughout this mini-test!", "Nice work on this one.", "See you at the next mini-test!"], "Most recent first, without duplicates");

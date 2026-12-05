@@ -6,7 +6,7 @@ import {
 import { buildStoredInterpretationV8 } from "@/lib/services/student-assessment/interpretation-v8/profile";
 import { itemStatus, ITEM_STATUSES, topicSummary, type ItemStatus } from "@/lib/services/student-assessment/interpretation-v8/rules";
 import { studentFacingTextProblems } from "@/lib/services/student-assessment/feedback-v8/validate";
-import { encouragementSentences } from "@/lib/services/student-assessment/feedback-v8/earlier-encouragement";
+import { APPRECIATION, encouragementSentences } from "@/lib/services/student-assessment/feedback-v8/earlier-encouragement";
 import {
   acceptableContradictedReferences,
   buildCaseInput,
@@ -686,7 +686,6 @@ export function listedPointWords(message: string) {
   return [...message.matchAll(/^\s*\d+[.)]\s+(.+)$/gm)].map((match) => readability(match[1]).words);
 }
 
-const APPRECIATION = /\b(?:well done|nice work|nicely done|great (?:work|job|result|effort)|good (?:work|job)|excellent|impressive|congratulations|strong (?:work|result|performance|showing)|terrific|wonderful|fantastic|outstanding|way to go|really (?:well|good))\b/i;
 
 function sentencesOf(message: string) {
   return message.trim().split(/(?<=[.!?])\s+/).filter(Boolean);
@@ -724,7 +723,7 @@ export function signOffNamesWork(message: string) {
   return /\bItems? \d|\byour (?:explanations?|answers?|choices?|reasoning|responses?|questions?|distinctions?)\b|\byou (?:showed|made|wrote|gave|explained|chose|drew|raised)\b/i.test(last);
 }
 
-const PRAISE_PHRASES = ["well done", "keep up", "keep going", "keep it up", "great work", "great job", "nice work", "nice job", "good work", "good job", "great effort", "nicely done"];
+const PRAISE_PHRASES = ["well done", "keep up", "keep going", "keep it up", "keep building", "great work", "great job", "nice work", "nice job", "good work", "good job", "great effort", "nicely done", "congratulations on", "i'm pleased", "it's a pleasure"];
 const STOPWORDS = new Set(["the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "you", "your", "this", "that", "it", "is", "are", "was", "be", "as", "at", "every", "all"]);
 
 function words(text: string) {
